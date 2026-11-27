@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}</style>
+</head>
+<body>
+<title>Teleprompter RDX</title>
+<meta name="theme-color" content="#0E7C6B">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: one-column library and editor for phone; the reader takes the whole screen, always dark */
+:root{
+  --bg:#F2F5F4; --surface:#FFFFFF; --fg:#13201C; --muted:#5A6A65; --line:#D8E0DD;
+  --accent:#0E7C6B; --accent-fg:#FFFFFF; --danger:#B3261E;
+  --f-display:"Space Grotesk",system-ui,sans-serif;
+  --f-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-read:"Atkinson Hyperlegible","Inter",system-ui,sans-serif;
+  /* reader (single dark look) */
+  --r-bg:#000; --r-fg:#F6F5EF; --r-cue:#F2C14E; --r-line:rgba(60,194,166,.75); --r-panel:rgba(18,24,22,.92);
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E1412; --surface:#17201D; --fg:#E5ECE9; --muted:#93A39E; --line:#27312D;
+  --accent:#3CC2A6; --accent-fg:#06221C; --danger:#F2867E; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E1412; --surface:#17201D; --fg:#E5ECE9; --muted:#93A39E; --line:#27312D;
+  --accent:#3CC2A6; --accent-fg:#06221C; --danger:#F2867E; color-scheme:dark}
+html,body{height:100%}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:16px;line-height:1.5;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:680px;margin:0 auto;padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:18px}
+h1,h2{font-family:var(--f-display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+h1{font-size:1.6rem}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.eyebrow{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 16px;min-height:44px}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.btn-primary{background:var(--accent);color:var(--accent-fg);font-weight:600}
+.btn-ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.btn-danger{background:transparent;color:var(--danger);border:1px solid var(--line)}
+.list{display:flex;flex-direction:column;gap:10px}
+.item{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;gap:12px;align-items:center}
+.item .meta{flex:1;min-width:0;cursor:pointer}
+.item .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .s{font-size:.82rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.item button{flex:none}
+.empty{color:var(--muted);text-align:center;padding:30px 10px;border:1px dashed var(--line);border-radius:14px}
+.tip{font-size:.85rem;color:var(--muted);border-top:1px solid var(--line);padding-top:14px}
+.tip b{color:var(--fg)}
+label{font-size:.8rem;color:var(--muted);font-weight:600}
+input[type=text],textarea{width:100%;box-sizing:border-box;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit}
+textarea{min-height:52vh;resize:vertical;font-family:var(--f-read);font-size:1.05rem;line-height:1.55}
+.field{display:flex;flex-direction:column;gap:6px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row .grow{flex:1}
+.stats{font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.confirm{background:var(--surface);border:1px solid var(--danger);border-radius:12px;padding:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+
+/* ---------- Reader ---------- */
+#reader{position:fixed;inset:0;background:var(--r-bg);color:var(--r-fg);z-index:50;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#vp{position:absolute;left:0;right:0;top:0;bottom:0;overflow:hidden}
+#reader.camon #vp{bottom:auto;height:44%;background:rgba(0,0,0,.62)}
+#flip{position:absolute;inset:0}
+#reader.mirror #flip{transform:scaleX(-1)}
+#text{position:absolute;left:0;right:0;top:0;will-change:transform;font-family:var(--f-read);font-weight:700;line-height:1.38;text-wrap:pretty}
+#text p{margin:0 0 .7em}
+#text .cue{color:var(--r-cue);font-size:.62em;letter-spacing:.06em;text-transform:uppercase;display:block;margin:.2em 0 .8em}
+#guide{position:absolute;left:0;right:0;height:0;border-top:2px solid var(--r-line);pointer-events:none}
+#guide::before,#guide::after{content:"";position:absolute;top:-9px;border:8px solid transparent}
+#guide::before{left:4px;border-left-color:var(--r-line)}
+#guide::after{right:4px;border-right-color:var(--r-line)}
+#fadeTop{position:absolute;left:0;right:0;top:0;height:12%;background:linear-gradient(#000,transparent);pointer-events:none}
+#reader.camon #fadeTop{display:none}
+#prog{position:absolute;left:0;top:0;height:3px;background:var(--r-line);width:0;z-index:3}
+#count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--f-display);font-size:28vw;color:var(--r-fg);background:rgba(0,0,0,.35);z-index:6;pointer-events:none}
+.panel{position:absolute;left:0;right:0;bottom:0;z-index:5;background:var(--r-panel);padding:12px max(12px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:10px;font-family:var(--f-body)}
+.ctrls{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 6px;background:rgba(255,255,255,.06);border-radius:10px;padding:6px 6px 6px 10px}
+.ctl span{font-size:.72rem;color:#B9C6C2;width:100%;letter-spacing:.04em;text-transform:uppercase}
+.ctl .rb[data-a=cd],.ctl .rb[data-a=pos],.ctl .rb[data-a=mir]{flex:1}
+.ctl b{font-variant-numeric:tabular-nums;min-width:2.4em;text-align:center;color:#fff}
+.rb{background:rgba(255,255,255,.1);color:#fff;min-width:44px;padding:8px 10px}
+.rb.on{background:#3CC2A6;color:#06221C;font-weight:600}
+.rb.rec{background:#D93025;color:#fff;font-weight:600}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.actions .play{flex:1;background:#3CC2A6;color:#06221C;font-weight:700;font-size:1.05rem}
+.note{font-size:.8rem;color:#C9D4D0;line-height:1.4}
+.mini{position:absolute;z-index:5;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;opacity:.55}
+.mini.l{left:max(12px,env(safe-area-inset-left,0px))}
+.mini.r{right:max(12px,env(safe-area-inset-right,0px))}
+.recdot{position:absolute;z-index:5;top:calc(10px + env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));background:#D93025;color:#fff;font-size:.8rem;font-weight:700;padding:4px 10px;border-radius:99px;font-variant-numeric:tabular-nums;font-family:var(--f-body)}
+.sheet{position:absolute;inset:0;z-index:8;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:20px}
+.sheet .box{background:#17201D;color:#E5ECE9;border-radius:16px;padding:18px;max-width:420px;width:100%;display:flex;flex-direction:column;gap:12px;font-family:var(--f-body)}
+.sheet video{width:100%;max-height:45vh;border-radius:10px;background:#000}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important}}
+</style>
+
+<div id="app">
+  <!-- Library -->
+  <section id="lib" class="wrap">
+    <div class="top">
+      <div>
+        <div class="eyebrow">RDX Assessoria Contábil</div>
+        <h1>Teleprompter</h1>
+      </div>
+      <button class="btn-primary" id="newBtn">+ Novo roteiro</button>
+    </div>
+    <div class="list" id="list"></div>
+    <p class="tip">Marcações entre colchetes, como <b>[PAUSA]</b> ou <b>[SORRIR]</b>, aparecem em amarelo e menores durante a leitura. Os roteiros ficam salvos só neste celular, neste navegador.</p>
+  </section>
+
+  <!-- Editor -->
+  <section id="ed" class="wrap" hidden>
+    <div class="top">
+      <button class="btn-ghost" id="backBtn">← Roteiros</button>
+      <button class="btn-primary" id="readBtn">Ler agora ▶</button>
+    </div>
+    <div class="field">
+      <label for="tTitle">Título</label>
+      <input type="text" id="tTitle" placeholder="Ex.: Pró-labore x distribuição de lucros">
+    </div>
+    <div class="field">
+      <label for="tBody">Roteiro (cole aqui)</label>
+      <textarea id="tBody" placeholder="Toque e segure para colar o roteiro..."></textarea>
+    </div>
+    <div class="row">
+      <span class="stats grow" id="stats">0 palavras</span>
+      <button class="btn-danger" id="delBtn">Excluir</button>
+    </div>
+    <div class="confirm" id="delConfirm" hidden>
+      <span class="grow">Excluir este roteiro? Não dá para desfazer.</span>
+      <button class="btn-ghost" id="delNo">Cancelar</button>
+      <button class="btn-primary" style="background:var(--danger)" id="delYes">Excluir</button>
+    </div>
+  </section>
+</div>
+
+<!-- Reader -->
+<div id="reader" hidden>
+  <video id="cam" playsinline muted hidden></video>
+  <div id="prog"></div>
+  <div id="vp">
+    <div id="flip"><div id="text"></div></div>
+    <div id="fadeTop"></div>
+    <div id="guide"></div>
+  </div>
+  <div id="count" hidden></div>
+  <div class="recdot" id="recdot" hidden>● REC 00:00</div>
+
+  <div class="mini l" id="miniL" hidden><button class="rb" id="mSlow" aria-label="Mais devagar">−</button></div>
+  <div class="mini r" id="miniR" hidden><button class="rb" id="mFast" aria-label="Mais rápido">+</button></div>
+
+  <div class="panel" id="panel">
+    <div class="ctrls">
+      <div class="ctl"><span>Velocidade</span><button class="rb" data-a="spd-">−</button><b id="vSpd">6</b><button class="rb" data-a="spd+">+</button></div>
+      <div class="ctl"><span>Fonte</span><button class="rb" data-a="font-">−</button><b id="vFont">44</b><button class="rb" data-a="font+">+</button></div>
+      <div class="ctl"><span>Margem</span><button class="rb" data-a="mar-">−</button><b id="vMar">6%</b><button class="rb" data-a="mar+">+</button></div>
+      <div class="ctl"><span>Contagem</span><button class="rb" data-a="cd" id="vCd">3 s</button></div>
+      <div class="ctl"><span>Linha de leitura</span><button class="rb" data-a="pos" id="vPos">Topo</button></div>
+      <div class="ctl"><span>Espelhar</span><button class="rb" data-a="mir" id="vMir">Não</button></div>
+    </div>
+    <div class="actions">
+      <button class="rb" data-a="exit">✕ Sair</button>
+      <button class="rb" data-a="rew">⟲ Início</button>
+      <button class="rb" data-a="cam" id="camBtn">Câmera</button>
+      <button class="rb rec" data-a="rec" id="recBtn" hidden>● Gravar</button>
+      <button class="play" data-a="play" id="playBtn">▶ Iniciar</button>
+    </div>
+    <div class="note" id="note">Toque no texto para pausar ou continuar. Arraste para ajustar a posição.</div>
+  </div>
+
+  <div class="sheet" id="saveSheet" hidden>
+    <div class="box">
+      <strong>Vídeo gravado</strong>
+      <video id="preview" controls playsinline></video>
+      <span class="note" id="saveInfo"></span>
+      <div class="actions">
+        <button class="rb" id="discardBtn">Descartar</button>
+        <button class="play" id="saveBtn">Salvar no celular</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const KEY_S = "rdxtp.scripts.v1", KEY_C = "rdxtp.settings.v1";
+  const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } };
+  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} };
+
+  const SAMPLE = {
+    id: "exemplo", title: "Exemplo: quando sair do MEI", updated: Date.now(), body:
+"[OLHAR PARA A CÂMERA]\nVocê sabe a hora certa de deixar de ser MEI?\n\nMuita gente só descobre quando já estourou o limite de faturamento. E aí vem a conta: imposto retroativo, multa e dor de cabeça.\n\n[PAUSA]\nO limite do MEI é de oitenta e um mil reais por ano. Se você passou até vinte por cento disso, ainda dá para migrar sem pagar tudo retroativo. Passou mais do que isso? O desenquadramento volta para o começo do ano.\n\nPor isso, acompanhe o faturamento todo mês, e não só em dezembro.\n\n[SORRIR]\nSe você está perto do limite, chama a RDX. A gente faz a conta com você e mostra qual regime vale mais a pena.\n\nAté o próximo vídeo!"
+  };
+
+  let scripts = load(KEY_S, null);
+  if (!Array.isArray(scripts)) { scripts = [SAMPLE]; save(KEY_S, scripts); }
+  const cfg = Object.assign({spd:6, font:44, mar:6, cd:3, pos:"top", mir:false}, load(KEY_C, {}));
+  let cur = null;
+
+  const words = t => (t.replace(/\[[^\]]*\]/g," ").match(/\S+/g)||[]).length;
+  const dur = n => { const s = Math.round(n/140*60); return s<60 ? s+" s" : Math.floor(s/60)+" min "+String(s%60).padStart(2,"0")+" s"; };
+  const fmtDate = ts => new Date(ts).toLocaleDateString("pt-BR",{day:"2-digit",month:"short"});
+
+  /* ---------- Library ---------- */
+  function renderList(){
+    const list = $("list"); list.textContent = "";
+    if (!scripts.length){ const e=document.createElement("div"); e.className="empty"; e.textContent="Nenhum roteiro ainda. Toque em “Novo roteiro” e cole o texto."; list.appendChild(e); return; }
+    [...scripts].sort((a,b)=>b.updated-a.updated).forEach(s=>{
+      const it=document.createElement("div"); it.className="item";
+      const m=document.createElement("div"); m.className="meta";
+      const t=document.createElement("div"); t.className="t"; t.textContent=s.title||"Sem título";
+      const n=words(s.body);
+      const st=document.createElement("div"); st.className="s"; st.textContent=n+" palavras · cerca de "+dur(n)+" · "+fmtDate(s.updated);
+      m.append(t,st); m.onclick=()=>openEditor(s.id);
+      const b=document.createElement("button"); b.className="btn-primary"; b.textContent="Ler ▶"; b.onclick=()=>openReader(s.id);
+      it.append(m,b); list.appendChild(it);
+    });
+  }
+  function show(view){ $("lib").hidden = view!=="lib"; $("ed").hidden = view!=="ed"; window.scrollTo(0,0); }
+
+  $("newBtn").onclick = ()=>{
+    const s={id:"r"+Date.now().toString(36), title:"", body:"", updated:Date.now()};
+    scripts.push(s); save(KEY_S,scripts); openEditor(s.id); $("tTitle").focus();
+  };
+  function openEditor(id){
+    cur = scripts.find(s=>s.id===id); if(!cur) return;
+    $("tTitle").value=cur.title; $("tBody").value=cur.body; $("delConfirm").hidden=true; updStats(); show("ed");
+  }
+  function updStats(){ const n=words($("tBody").value); $("stats").textContent=n+" palavras · cerca de "+dur(n)+" de leitura"; }
+  let saveT;
+  function persist(){ if(!cur) return; cur.title=$("tTitle").value; cur.body=$("tBody").value; cur.updated=Date.now(); save(KEY_S,scripts); }
+  ["tTitle","tBody"].forEach(i=>$(i).addEventListener("input",()=>{ updStats(); clearTimeout(saveT); saveT=setTimeout(persist,400); }));
+  $("backBtn").onclick=()=>{ persist(); cleanupEmpty(); renderList(); show("lib"); };
+  $("readBtn").onclick=()=>{ persist(); openReader(cur.id); };
+  $("delBtn").onclick=()=>{ $("delConfirm").hidden=false; };
+  $("delNo").onclick=()=>{ $("delConfirm").hidden=true; };
+  $("delYes").onclick=()=>{ scripts=scripts.filter(s=>s!==cur); save(KEY_S,scripts); cur=null; renderList(); show("lib"); };
+  function cleanupEmpty(){ const before=scripts.length; scripts=scripts.filter(s=>s.title.trim()||s.body.trim()); if(scripts.length!==before) save(KEY_S,scripts); }
+
+  /* ---------- Reader ---------- */
+  const R=$("reader"), VP=$("vp"), TX=$("text");
+  let y=0, playing=false, last=0, raf=0, lineY=0, maxY=0, counting=false, wake=null;
+
+  function renderText(body){
+    TX.textContent="";
+    body.split(/\n\s*\n/).forEach(par=>{
+      const p=document.createElement("p");
+      par.split(/(\[[^\]]*\])/).forEach(part=>{
+        if(!part) return;
+        if(/^\[[^\]]*\]$/.test(part)){ const c=document.createElement("span"); c.className="cue"; c.textContent=part.slice(1,-1); p.appendChild(c); }
+        else p.appendChild(document.createTextNode(part.replace(/^\n+|\n+$/g,"")));
+      });
+      TX.appendChild(p);
+    });
+  }
+  function layout(){
+    TX.style.fontSize=cfg.font+"px";
+    TX.style.padding="0 "+cfg.mar+"%";
+    const h=VP.clientHeight;
+    lineY = Math.round(h*(cfg.pos==="top" ? (R.classList.contains("camon")?.12:.2) : .42));
+    $("guide").style.top = lineY+"px";
+    TX.style.paddingTop = lineY+"px";
+    TX.style.paddingBottom = h+"px";
+    maxY = Math.max(0, TX.scrollHeight - h);
+    R.classList.toggle("mirror",cfg.mir);
+    $("vSpd").textContent=cfg.spd; $("vFont").textContent=cfg.font; $("vMar").textContent=cfg.mar+"%";
+    $("vCd").textContent=cfg.cd? cfg.cd+" s":"Sem"; $("vPos").textContent=cfg.pos==="top"?"Topo":"Meio";
+    $("vMir").textContent=cfg.mir?"Sim":"Não"; $("vMir").classList.toggle("on",cfg.mir);
+    y=Math.min(y,maxY); paint();
+  }
+  function paint(){ TX.style.transform="translate3d(0,"+(-y)+"px,0)"; $("prog").style.width=(maxY? (y/maxY*100):0)+"%"; }
+  const pxPerSec = ()=> cfg.spd*cfg.font*0.11;
+
+  function tick(t){
+    if(!playing) return;
+    const dt=Math.min(.1,(t-last)/1000); last=t;
+    y+=pxPerSec()*dt;
+    if(y>=maxY){ y=maxY; paint(); pause(); if(recorder) stopRec(); return; }
+    paint(); raf=requestAnimationFrame(tick);
+  }
+  function play(){
+    if(playing||counting) return;
+    if(y>=maxY) y=0;
+    const go=()=>{ playing=true; last=performance.now(); raf=requestAnimationFrame(tick); uiPlaying(true); };
+    if(cfg.cd>0){ countdown(cfg.cd,go); } else go();
+  }
+  function pause(){ playing=false; cancelAnimationFrame(raf); uiPlaying(false); }
+  function toggle(){ playing?pause():play(); }
+  function countdown(n,done){
+    counting=true; uiPlaying(true); const c=$("count"); c.hidden=false; c.textContent=n;
+    const step=()=>{ n--; if(n<=0){ c.hidden=true; counting=false; done(); } else { c.textContent=n; setTimeout(step,1000); } };
+    setTimeout(step,1000);
+  }
+  function uiPlaying(on){
+    $("panel").hidden=on; $("miniL").hidden=!on; $("miniR").hidden=!on;
+    $("playBtn").textContent = y>0 && y<maxY ? "▶ Continuar" : "▶ Iniciar";
+  }
+
+  async function openReader(id){
+    const s=scripts.find(x=>x.id===id); if(!s) return;
+    cur=s; renderText(s.body.trim()||"Roteiro vazio. Volte e cole o texto.");
+    R.hidden=false; document.body.style.overflow="hidden"; y=0;
+    try{ if(document.documentElement.requestFullscreen && !document.fullscreenElement) await document.documentElement.requestFullscreen({navigationUI:"hide"}); }catch(e){}
+    requestAnimationFrame(()=>{ layout(); uiPlaying(false); });
+    lockWake();
+  }
+  function closeReader(){
+    pause(); stopCam(); R.hidden=true; document.body.style.overflow="";
+    try{ if(document.fullscreenElement) document.exitFullscreen(); }catch(e){}
+    try{ wake && wake.release(); }catch(e){} wake=null;
+    renderList(); show("lib");
+  }
+  async function lockWake(){ try{ if("wakeLock" in navigator) wake=await navigator.wakeLock.request("screen"); }catch(e){} }
+  document.addEventListener("visibilitychange",()=>{ if(!R.hidden && document.visibilityState==="visible") lockWake(); });
+  window.addEventListener("resize",()=>{ if(!R.hidden) layout(); });
+
+  // Tap toggles; drag moves text
+  let pd=null;
+  VP.addEventListener("pointerdown",e=>{ pd={y:e.clientY,start:y,moved:false}; VP.setPointerCapture(e.pointerId); });
+  VP.addEventListener("pointermove",e=>{ if(!pd) return; const d=e.clientY-pd.y; if(Math.abs(d)>8) pd.moved=true; if(pd.moved){ y=Math.max(0,Math.min(maxY,pd.start-d)); paint(); } });
+  VP.addEventListener("pointerup",()=>{ if(pd && !pd.moved && !counting) toggle(); else if(pd && pd.moved && !playing) uiPlaying(false); pd=null; });
+  VP.addEventListener("pointercancel",()=>{ pd=null; });
+
+  function setSpd(d){ cfg.spd=Math.max(1,Math.min(25,cfg.spd+d)); save(KEY_C,cfg); $("vSpd").textContent=cfg.spd; flash("Velocidade "+cfg.spd); }
+  let flashT; function flash(msg){ const c=$("count"); if(!counting){ c.style.fontSize="9vw"; c.hidden=false; c.textContent=msg; clearTimeout(flashT); flashT=setTimeout(()=>{ if(!counting){ c.hidden=true; c.style.fontSize=""; } },700); } }
+  $("mSlow").onclick=e=>{ e.stopPropagation(); setSpd(-1); };
+  $("mFast").onclick=e=>{ e.stopPropagation(); setSpd(1); };
+
+  $("panel").addEventListener("click",e=>{
+    const b=e.target.closest("[data-a]"); if(!b) return;
+    const a=b.dataset.a;
+    if(a==="spd-") setSpd(-1); else if(a==="spd+") setSpd(1);
+    else if(a==="font-") cfg.font=Math.max(20,cfg.font-4); else if(a==="font+") cfg.font=Math.min(120,cfg.font+4);
+    else if(a==="mar-") cfg.mar=Math.max(0,cfg.mar-2); else if(a==="mar+") cfg.mar=Math.min(30,cfg.mar+2);
+    else if(a==="cd") cfg.cd = cfg.cd===0?3:cfg.cd===3?5:0;
+    else if(a==="pos") cfg.pos = cfg.pos==="top"?"mid":"top";
+    else if(a==="mir") cfg.mir=!cfg.mir;
+    else if(a==="rew"){ y=0; paint(); uiPlaying(false); return; }
+    else if(a==="play"){ play(); return; }
+    else if(a==="exit"){ closeReader(); return; }
+    else if(a==="cam"){ camOn? stopCam(): startCam(); return; }
+    else if(a==="rec"){ startRec(); return; }
+    save(KEY_C,cfg); if(a!=="spd-"&&a!=="spd+") layout();
+  });
+
+  document.addEventListener("keydown",e=>{
+    if(R.hidden || !$("saveSheet").hidden) return;
+    const k=e.key;
+    if(k===" "||k==="Enter"||k==="k"||k==="MediaPlayPause"||k==="AudioVolumeUp"){ e.preventDefault(); if(!counting) toggle(); }
+    else if(k==="ArrowUp"||k==="AudioVolumeDown"){ e.preventDefault(); setSpd(1); }
+    else if(k==="ArrowDown"){ e.preventDefault(); setSpd(-1); }
+    else if(k==="PageDown"){ y=Math.min(maxY,y+VP.clientHeight*.5); paint(); }
+    else if(k==="PageUp"){ y=Math.max(0,y-VP.clientHeight*.5); paint(); }
+    else if(k==="Escape"){ playing?pause():closeReader(); }
+  });
+
+  /* ---------- Camera + recording ---------- */
+  let stream=null, camOn=false, recorder=null, chunks=[], recStart=0, recTimer=0, lastBlob=null, lastExt="webm";
+  async function startCam(){
+    const note=$("note");
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ note.textContent="Este navegador não liberou a câmera aqui. Use o modo janela flutuante sobre a câmera do celular."; return; }
+    try{
+      stream = await navigator.mediaDevices.getUserMedia({
+        video:{facingMode:"user", width:{ideal:1920}, height:{ideal:1080}, frameRate:{ideal:30}},
+        audio:{echoCancellation:true, noiseSuppression:true}
+      });
+    }catch(e){
+      note.textContent="A câmera não abriu nesta página. Confira se você permitiu a câmera e o microfone para este site (cadeado ao lado do endereço > Permissões). Outra opção é usar a janela flutuante sobre o app de câmera.";
+      return;
+    }
+    const v=$("cam"); v.srcObject=stream; v.hidden=false; try{ await v.play(); }catch(e){}
+    camOn=true; R.classList.add("camon"); $("camBtn").classList.add("on"); $("recBtn").hidden=false;
+    const st=stream.getVideoTracks()[0].getSettings();
+    note.textContent="Câmera frontal ativa ("+(st.width||"?")+"×"+(st.height||"?")+"). Toque em Gravar: a contagem começa e o texto rola junto com a gravação.";
+    layout();
+  }
+  function stopCam(){
+    if(recorder) stopRec();
+    if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
+    camOn=false; R.classList.remove("camon"); $("cam").hidden=true; $("camBtn").classList.remove("on"); $("recBtn").hidden=true;
+    $("note").textContent="Toque no texto para pausar ou continuar. Arraste para ajustar a posição.";
+    if(!R.hidden) layout();
+  }
+  function pickType(){
+    const opts=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
+    return opts.find(t=>window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || "";
+  }
+  function startRec(){
+    if(!stream || recorder) return;
+    const go=()=>{
+      const type=pickType();
+      try{ recorder=new MediaRecorder(stream, type?{mimeType:type, videoBitsPerSecond:10000000}:{videoBitsPerSecond:10000000}); }
+      catch(e){ $("note").textContent="Este aparelho não permitiu gravar por aqui."; return; }
+      lastExt = (recorder.mimeType||type).includes("mp4") ? "mp4" : "webm";
+      chunks=[]; recorder.ondataavailable=e=>{ if(e.data && e.data.size) chunks.push(e.data); };
+      recorder.onstop=finishRec;
+      recorder.start(1000); recStart=Date.now(); $("recdot").hidden=false;
+      recTimer=setInterval(()=>{ const s=Math.floor((Date.now()-recStart)/1000); $("recdot").textContent="● REC "+String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0"); },500);
+      playing=true; last=performance.now(); raf=requestAnimationFrame(tick); uiPlaying(true);
+    };
+    if(y>=maxY) y=0;
+    if(cfg.cd>0) countdown(cfg.cd,go); else go();
+  }
+  // pausing while recording stops the take
+  const _pause=pause;
+  pause=function(){ _pause(); if(recorder && recorder.state==="recording") stopRec(); };
+  function stopRec(){ clearInterval(recTimer); $("recdot").hidden=true; try{ recorder && recorder.state!=="inactive" && recorder.stop(); }catch(e){} }
+  function finishRec(){
+    const type=(recorder && recorder.mimeType)||"video/webm"; recorder=null;
+    lastBlob=new Blob(chunks,{type}); chunks=[];
+    const p=$("preview"); p.src=URL.createObjectURL(lastBlob);
+    $("saveInfo").textContent="Formato "+lastExt.toUpperCase()+" · "+(lastBlob.size/1048576).toFixed(1)+" MB";
+    $("saveSheet").hidden=false;
+  }
+  $("discardBtn").onclick=()=>{ $("saveSheet").hidden=true; try{ URL.revokeObjectURL($("preview").src); }catch(e){} lastBlob=null; };
+  $("saveBtn").onclick=async()=>{
+    if(!lastBlob) return;
+    const name="RDX-video-"+new Date().toISOString().slice(0,16).replace(/[:T]/g,"-")+"."+lastExt;
+    try{
+      const f=new File([lastBlob],name,{type:lastBlob.type});
+      if(navigator.canShare && navigator.canShare({files:[f]})){ await navigator.share({files:[f],title:name}); $("saveSheet").hidden=true; return; }
+    }catch(e){ if(e && e.name==="AbortError") return; }
+    const a=document.createElement("a"); a.href=URL.createObjectURL(lastBlob); a.download=name; document.body.appendChild(a); a.click(); a.remove();
+    $("saveInfo").textContent="Download iniciado: "+name+". Ele fica na pasta Downloads.";
+  };
+
+  renderList();
+})();
+</script>
+
+<script>if("serviceWorker" in navigator){addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));}</script>
+</body>
+</html>
