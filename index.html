@@ -169,6 +169,7 @@ textarea{min-height:52vh;resize:vertical;font-family:var(--f-read);font-size:1.0
     <div class="actions">
       <button class="rb" data-a="exit">✕ Sair</button>
       <button class="rb" data-a="rew">⟲ Início</button>
+      <button class="rb" data-a="fs" id="fsBtn">⛶ Tela cheia</button>
       <button class="rb" data-a="cam" id="camBtn">Câmera</button>
       <button class="rb rec" data-a="rec" id="recBtn" hidden>● Gravar</button>
       <button class="play" data-a="play" id="playBtn">▶ Iniciar</button>
@@ -270,7 +271,7 @@ textarea{min-height:52vh;resize:vertical;font-family:var(--f-read);font-size:1.0
     lineY = Math.round(h*(cfg.pos==="top" ? (R.classList.contains("camon")?.12:.2) : .42));
     $("guide").style.top = lineY+"px";
     TX.style.paddingTop = lineY+"px";
-    TX.style.paddingBottom = h+"px";
+    TX.style.paddingBottom = Math.max(0, h-lineY-cfg.font*1.6)+"px";
     maxY = Math.max(0, TX.scrollHeight - h);
     R.classList.toggle("mirror",cfg.mir);
     $("vSpd").textContent=cfg.spd; $("vFont").textContent=cfg.font; $("vMar").textContent=cfg.mar+"%";
@@ -306,11 +307,16 @@ textarea{min-height:52vh;resize:vertical;font-family:var(--f-read);font-size:1.0
     $("playBtn").textContent = y>0 && y<maxY ? "▶ Continuar" : "▶ Iniciar";
   }
 
+  function goFull(){
+    try{ const d=document.documentElement; if(!document.fullscreenElement && d.requestFullscreen){ const p=d.requestFullscreen({navigationUI:"hide"}); if(p&&p.catch) p.catch(()=>{}); } }catch(e){}
+  }
+  function updFs(){ const b=$("fsBtn"); if(b) b.hidden = !!document.fullscreenElement || window.matchMedia("(display-mode: fullscreen)").matches; if(!R.hidden) setTimeout(layout,150); }
+  document.addEventListener("fullscreenchange",updFs);
   async function openReader(id){
     const s=scripts.find(x=>x.id===id); if(!s) return;
     cur=s; renderText(s.body.trim()||"Roteiro vazio. Volte e cole o texto.");
     R.hidden=false; document.body.style.overflow="hidden"; y=0;
-    try{ if(document.documentElement.requestFullscreen && !document.fullscreenElement) await document.documentElement.requestFullscreen({navigationUI:"hide"}); }catch(e){}
+    goFull(); updFs();
     requestAnimationFrame(()=>{ layout(); uiPlaying(false); });
     lockWake();
   }
@@ -346,10 +352,11 @@ textarea{min-height:52vh;resize:vertical;font-family:var(--f-read);font-size:1.0
     else if(a==="pos") cfg.pos = cfg.pos==="top"?"mid":"top";
     else if(a==="mir") cfg.mir=!cfg.mir;
     else if(a==="rew"){ y=0; paint(); uiPlaying(false); return; }
-    else if(a==="play"){ play(); return; }
+    else if(a==="play"){ goFull(); play(); return; }
+    else if(a==="fs"){ goFull(); return; }
     else if(a==="exit"){ closeReader(); return; }
     else if(a==="cam"){ camOn? stopCam(): startCam(); return; }
-    else if(a==="rec"){ startRec(); return; }
+    else if(a==="rec"){ goFull(); startRec(); return; }
     save(KEY_C,cfg); if(a!=="spd-"&&a!=="spd+") layout();
   });
 
